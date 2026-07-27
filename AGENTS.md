@@ -38,7 +38,7 @@ Runs all Vitest tests. All must be green before deploying.
 
 Test files:
 - `src/lib/barcodeScanner.test.ts` — scanner teardown lifecycle, stale-detection race (9 tests)
-- `src/lib/timezone.test.ts` — UTC/local conversion, no double-offset (6 tests)
+- `src/lib/timezone.test.ts` — UTC/local conversion, no double-offset, timezone-argument independence from device timezone, DST (8 tests; must pass under any `TZ`)
 - `src/lib/entries.test.ts` — entries PATCH logic (meal/created_at/text/allergen_warnings, any combination), date filtering (11 tests)
 - `src/lib/dateRange.test.ts` — timezone-aware date range bounds, zonedTimeToUtc DST handling, shiftDateStr, isoToLocalDateStr (24 tests)
 - `src/lib/stats.test.ts` — stats endpoint local-day bucketing (4 tests)
@@ -51,7 +51,8 @@ Test files:
 
 ## Known Bugs (Fixed)
 
-- **saveEditEntry timezone double-offset** — Editing any entry (meal, time) corrupted `created_at` by applying the timezone offset twice. Entry would shift to a different UTC date, making it invisible on refresh. Fixed by using `new Date(localDateStr + 'T' + editTime).toISOString()` directly (browser parses as local time).
+- **saveEditEntry timezone double-offset** — Editing any entry (meal, time) corrupted `created_at` by applying the timezone offset twice. Entry would shift to a different UTC date, making it invisible on refresh. Fixed by using `new Date(localDateStr + 'T' + editTime).toISOString()` directly (browser parses as local time). **Superseded:** that fix relied on the device timezone matching the user's configured timezone — see the next entry.
+- **localToUTCiso ignored its own `timezone` argument** — It took a `timezone` parameter but converted via `new Date("YYYY-MM-DDThh:mm")`, which resolves in the *device's* timezone, so the argument only ever picked the calendar date. Editing an entry's time therefore wrote the wrong instant whenever the device timezone differed from the configured timezone (travel, or a device clock set elsewhere). Invisible locally because the dev machine is Eastern; surfaced when CI (UTC) started running the suite. Fixed by routing through `zonedTimeToUtc`, and `saveEditEntry` in `+page.svelte` now calls the shared helper instead of duplicating the same broken inline parse. The suite must pass under any `TZ` — do not pin `TZ` in the test config, as that would re-hide this class of bug.
 - **addEntry / updateEntry missing error handling** — Local state was updated even when server rejected the request. On refresh, the unpersisted optimistic entry disappeared. Fixed by checking `res.ok` before updating local state.
 - **saveEditEntry fire-and-forget** — Two separate PATCH calls were not awaited, causing race conditions on quick refresh. Fixed by combining into a single awaited PATCH with both `meal` and `created_at`.
 - **qr-scanner not detecting 1D barcodes** — qr-scanner library optimized for QR codes, failed to detect UPC-A/EAN-13 on mobile. Fixed by switching to Native BarcodeDetector API with explicit food barcode formats.

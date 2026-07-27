@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, onDestroy, tick } from 'svelte';
   import { shiftDateStr } from '$lib/dateRange';
+  import { localToUTCiso } from '$lib/timezone';
 
   interface Entry {
     id: number;
@@ -598,10 +599,7 @@
   }
 
   async function saveEditEntry(entry: Entry) {
-    const d = new Date(entry.created_at);
-    const localStr = d.toLocaleDateString('en-CA', { timeZone: timezone });
-    const tzDate = new Date(`${localStr}T${editTime}:00`);
-    const newIso = tzDate.toISOString();
+    const newIso = localToUTCiso(entry.created_at, editTime, timezone);
     const res = await fetch('/api/entries', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },

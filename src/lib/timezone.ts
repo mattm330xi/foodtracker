@@ -1,9 +1,13 @@
+import { zonedTimeToUtc } from './dateRange';
+
 /**
  * Convert a user's local date + edited time to a UTC ISO string.
  *
- * The key invariant: the browser's `new Date("YYYY-MM-DDThh:mm")` (no timezone
- * suffix) is parsed as LOCAL time. Calling `.toISOString()` on that Date gives
- * the correct UTC representation — no manual offset math needed.
+ * `editedTime` is wall-clock time in `timezone` (the user's *configured* timezone),
+ * which is not necessarily the device's timezone -- someone travelling, or with a
+ * device clock set elsewhere, must still get the time they typed. So the conversion
+ * goes through zonedTimeToUtc rather than `new Date("YYYY-MM-DDThh:mm")`, which would
+ * silently parse in the device's local timezone and ignore `timezone` entirely.
  */
 export function localToUTCiso(
   originalCreatedAt: string,
@@ -12,6 +16,5 @@ export function localToUTCiso(
 ): string {
   const d = new Date(originalCreatedAt);
   const localDateStr = d.toLocaleDateString('en-CA', { timeZone: timezone });
-  const tzDate = new Date(`${localDateStr}T${editedTime}:00`);
-  return tzDate.toISOString();
+  return zonedTimeToUtc(localDateStr, `${editedTime}:00`, timezone).toISOString();
 }
