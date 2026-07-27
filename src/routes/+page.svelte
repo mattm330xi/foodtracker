@@ -529,8 +529,8 @@
       alert('Failed to save entry. The photo may be too large. Please try a smaller image.');
       return;
     }
-    const { id, meal } = await res.json();
-    entries = [...entries, { id, text, image: imageBase64, meal, created_at: new Date().toISOString(), day_notes: '', barcode_data: null, allergen_warnings: null }];
+    const { id, meal, created_at } = await res.json();
+    entries = [...entries, { id, text, image: imageBase64, meal, created_at, day_notes: '', barcode_data: null, allergen_warnings: null }];
     text = '';
     imageBase64 = '';
     loadEntries(selectedDate);
@@ -793,8 +793,8 @@
       alert('Failed to save entry.');
       return;
     }
-    const { id, meal } = await res.json();
-    entries = [...entries, { id, text, image: '', meal, created_at: new Date().toISOString(), day_notes: '', barcode_data: barcodeData, allergen_warnings: null }];
+    const { id, meal, created_at } = await res.json();
+    entries = [...entries, { id, text, image: '', meal, created_at, day_notes: '', barcode_data: barcodeData, allergen_warnings: null }];
     text = '';
     showBarcode = false;
     scannedProduct = null;
@@ -811,6 +811,9 @@
     const groups: Record<string, Entry[]> = {};
     for (const m of MEALS) groups[m] = [];
     for (const e of entries) {
+      // 'Note' rows only exist to carry day_notes for a day with no food entries --
+      // they are not food and must not render as cards.
+      if (e.meal === 'Note') continue;
       const m = (MEALS as readonly string[]).includes(e.meal) ? e.meal : 'Snacks';
       groups[m].push(e);
     }

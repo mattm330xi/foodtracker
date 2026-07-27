@@ -28,8 +28,11 @@ export const POST: RequestHandler = async ({ request, platform, locals }) => {
     await db.prepare('UPDATE entries SET day_notes = ? WHERE id = ? AND user_id = ?')
       .bind(notes, existing.id, userId).run();
   } else {
-    await db.prepare("INSERT INTO entries (text, image, meal, day_notes, user_id, created_at) VALUES (?, '', 'Note', ?, ?, ?)")
-      .bind(date, notes, userId, start).run();
+    // Day notes hang off an entries row, so a day with no food entries needs a carrier
+    // row. It must have empty text -- binding `date` here made it render as a food card
+    // whose description was the date string.
+    await db.prepare("INSERT INTO entries (text, image, meal, day_notes, user_id, created_at) VALUES ('', '', 'Note', ?, ?, ?)")
+      .bind(notes, userId, start).run();
   }
   return json({ success: true });
 };

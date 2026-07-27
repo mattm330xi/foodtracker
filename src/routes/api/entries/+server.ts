@@ -56,7 +56,7 @@ export const POST: RequestHandler = async ({ request, platform, locals }) => {
   const result = await db.prepare(
     'INSERT INTO entries (text, image, meal, user_id, created_at, barcode_data) VALUES (?, ?, ?, ?, ?, ?)'
   ).bind(text || '', image || '', autoMeal, userId, createdAt, barcode_data || null).run();
-  return json({ id: result.meta.last_row_id, success: true, meal: autoMeal });
+  return json({ id: result.meta.last_row_id, success: true, meal: autoMeal, created_at: createdAt });
 };
 
 export const PATCH: RequestHandler = async ({ request, platform, locals }) => {
