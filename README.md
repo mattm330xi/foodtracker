@@ -89,12 +89,19 @@ The D1 database `foodtrackerd1` is managed via migrations in `migrations/`. Key 
 - `sessions` — session tokens (60-day rolling expiry)
 - `credentials` — WebAuthn passkey credentials (public keys, counters)
 - `user_allergens` — per-user allergen ingredients (comma-separated input supported)
+- `medication_days` — per-day medication-taken flag, keyed by local `YYYY-MM-DD` date string
 
 ### Timezone Support
 
 All dates/times are stored as ISO 8601 UTC strings. The frontend converts to the user's configured timezone (default: `America/New_York`) for display. Meal auto-assignment uses the user's timezone.
 
 Day-boundary queries (`GET /api/entries?date=`, `reactions`, `day-notes`, `stats`) resolve a `YYYY-MM-DD` date string against the user's *local* calendar day, not UTC midnight — see `dateRange()` / `zonedTimeToUtc()` in `src/lib/dateRange.ts`. This matters because a naive UTC-midnight range mis-buckets entries created late in the evening in UTC-negative timezones (e.g. 8pm `America/New_York` is already past UTC midnight).
+
+Day-level facts that aren't tied to a moment (currently `medication_days`) store the local `YYYY-MM-DD` string directly rather than a timestamp, which sidesteps day-boundary bucketing entirely.
+
+### Database Migrations
+
+Migrations in `migrations/` are applied automatically by CI (`wrangler d1 migrations apply --remote`) before each deploy, so a new migration ships by merging it to `main`. Migrations run *before* the Worker is deployed — if one fails, the deploy stops and the previous Worker keeps serving.
 
 ### Authentication
 

@@ -43,6 +43,7 @@ Test files:
 - `src/lib/dateRange.test.ts` — timezone-aware date range bounds, zonedTimeToUtc DST handling, shiftDateStr, isoToLocalDateStr (24 tests)
 - `src/lib/stats.test.ts` — stats endpoint local-day bucketing (4 tests)
 - `src/lib/backfill.test.ts` — past/future backfill day placement round-trip (POST created_at vs GET day filter) across timezones and DST, day-notes carrier row (15 tests)
+- `src/lib/medication.test.ts` — medication day toggle, idempotency, user scoping, month lookup, input validation (15 tests)
 - `src/lib/favorites.test.ts` — favorites CRUD, toggle flow, client-side isFavorited logic (16 tests)
 - `src/lib/pwaInstall.test.ts` — PWA install banner, platform detection, dismissal (14 tests)
 - `src/lib/auth.test.ts` — password hashing, registration/login flows, cross-method confirmation, needsPasskey, multi-device sessions (34 tests)
@@ -69,6 +70,8 @@ Test files:
 - **Session cookie:** `ft_session={userId}:{token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=5184000`
 - **WebAuthn RP_ID:** Derived dynamically from request origin, not hardcoded
 - **All timestamps:** ISO 8601 UTC strings (`new Date().toISOString()`)
+- **Day-level flags:** store the local `YYYY-MM-DD` string, not a timestamp (see `medication_days`) — a fact about a day has no instant, so this avoids day-boundary bucketing entirely
+- **Migrations:** applied automatically by CI before deploy. The remote `d1_migrations` table was bootstrapped once via `scripts/bootstrap-d1-migrations.sql` because 0001-0012 were applied by hand; without that, `migrations apply` replays from 0001 and dies on `duplicate column name: meal`
 - **Photos:** Base64 JPEG in D1, compressed client-side to max 800px @ 0.6 quality
 - **Service worker:** Cache name `foodtracker-v5` — bump on deploy to force cache invalidation
 - **Vitest config:** Uses `@sveltejs/vite-plugin-svelte` (NOT `@sveltejs/kit/vite`) with `resolve.conditions: ['browser']` to get Svelte client build

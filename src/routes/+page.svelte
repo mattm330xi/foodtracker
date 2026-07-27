@@ -46,6 +46,8 @@
   let daysWithEntries: Set<string> = $state(new Set());
   let daysWithReactions: Set<string> = $state(new Set());
   let daysWithAllergenWarnings: Set<string> = $state(new Set());
+  let daysWithMedication: Set<string> = $state(new Set());
+  let medicationTaken = $state(false);
   let dayEntryCounts: Map<string, number> = $state(new Map());
   let editingEntry: number | null = $state(null);
   let editMeal: string = $state('');
@@ -266,6 +268,33 @@
     dayNotesExpanded = !!dayNotes;
   }
 
+  async function loadMedication(date: string) {
+    const res = await fetch(`/api/medication?date=${date}`);
+    if (!res.ok) return;
+    const data = await res.json();
+    medicationTaken = !!data.taken;
+  }
+
+  async function toggleMedication() {
+    const date = selectedDate;
+    const next = !medicationTaken;
+    medicationTaken = next; // optimistic
+    const res = await fetch('/api/medication', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ date, taken: next })
+    });
+    if (!res.ok) {
+      medicationTaken = !next; // roll back
+      alert('Failed to save medication. Please try again.');
+      return;
+    }
+    // Keep the calendar dot in sync without refetching the whole month.
+    const set = new Set(daysWithMedication);
+    if (next) set.add(date); else set.delete(date);
+    daysWithMedication = set;
+  }
+
   function entryHasAllergenWarning(entry: any): boolean {
     if (entry.allergen_warnings) {
       try {
@@ -291,6 +320,14 @@
     const rSet = new Set<string>();
     const aSet = new Set<string>();
     const counts = new Map<string, number>();
+
+    // Medication is one query for the whole month, not one per day.
+    const monthStr = `${year}-${String(month + 1).padStart(2, '0')}`;
+    fetch(`/api/medication?month=${monthStr}`)
+      .then((res) => (res.ok ? res.json() : { dates: [] }))
+      .then((data) => { daysWithMedication = new Set<string>(data.dates || []); })
+      .catch(() => { /* calendar still renders without medication dots */ });
+
     for (let day = 1; day <= getDaysInMonth(year, month); day++) {
       const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
       const [eRes, rRes] = await Promise.all([
@@ -328,6 +365,7 @@
     loadEntries(selectedDate);
     loadReactions(selectedDate);
     loadDayNotes(selectedDate);
+    loadMedication(selectedDate);
     loadDaysWithEntries(calendarYear, calendarMonth);
     loadFavorites();
     loadTemplates();
@@ -369,6 +407,7 @@
     loadEntries(date);
     loadReactions(date);
     loadDayNotes(date);
+    loadMedication(date);
   }
 
   function shiftDay(delta: number) {
@@ -426,6 +465,7 @@
     loadEntries(today());
     loadReactions(today());
     loadDayNotes(today());
+    loadMedication(today());
     loadDaysWithEntries(calendarYear, calendarMonth);
   }
 
@@ -885,6 +925,7 @@
             {@const hasEntries = daysWithEntries.has(dateStr)}
             {@const hasReaction = daysWithReactions.has(dateStr)}
             {@const hasAllergenWarning = daysWithAllergenWarnings.has(dateStr)}
+            {@const hasMedication = daysWithMedication.has(dateStr)}
             {@const entryCount = dayEntryCounts.get(dateStr) || 0}
             {@const heatLevel = entryCount === 0 ? 0 : entryCount <= 2 ? 1 : entryCount <= 4 ? 2 : 3}
             <button
@@ -898,7 +939,7 @@
               title={entryCount > 0 ? `${entryCount} ${entryCount === 1 ? 'entry' : 'entries'}` : undefined}
             >
               {day}
-              {#if hasReaction || (hasEntries && !isToday && !isSelected) || hasAllergenWarning}
+              {#if hasReaction || (hasEntries && !isToday && !isSelected) || hasAllergenWarning || hasMedication}
                 <span class="day-dots">
                   {#if hasReaction}
                     <span class="reaction-dot"></span>
@@ -907,6 +948,9 @@
                   {/if}
                   {#if hasAllergenWarning}
                     <span class="allergen-dot" title="Allergen flagged"></span>
+                  {/if}
+                  {#if hasMedication}
+                    <span class="medication-dot" title="Medication taken"></span>
                   {/if}
                 </span>
               {/if}
@@ -1223,6 +1267,17 @@
     <button class="template-save-btn" onclick={() => showSaveTemplate = true}>Save day as template</button>
   {/if}
 
+  <button
+    class="medication-toggle btn-press"
+    class:taken={medicationTaken}
+    onclick={toggleMedication}
+    aria-pressed={medicationTaken}
+    aria-label="Medication taken"
+  >
+    <span class="medication-check" aria-hidden="true">{medicationTaken ? '✓' : ''}</span>
+    <span>💊 Medication {medicationTaken ? 'taken' : 'not taken'}</span>
+  </button>
+
   {#if dayNotesExpanded || dayNotes}
     <div class="day-notes">
       <label>Day Notes</label>
@@ -1409,6 +1464,25 @@
   .day-notes label { font-size: 12px; font-weight: 600; color: var(--text-secondary); display: block; margin-bottom: 4px; }
   .day-notes textarea { border-color: var(--warning-border); background: var(--surface); margin-bottom: 0; }
   .saving { font-size: 11px; color: var(--text-tertiary); }
+
+  .medication-toggle {
+    display: flex; align-items: center; gap: 8px; width: 100%; margin: 16px 0 0;
+    padding: 10px 12px; background: var(--muted-bg); border: 1px dashed var(--border-strong);
+    border-radius: var(--radius-md); color: var(--text-secondary); font-size: 13px; text-align: left;
+  }
+  .medication-toggle:hover { border-color: var(--accent); color: var(--text-primary); }
+  .medication-toggle.taken {
+    background: var(--accent-bg); border-style: solid;
+    border-color: var(--accent); color: var(--text-primary); font-weight: 600;
+  }
+  .medication-check {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 18px; height: 18px; flex: 0 0 18px; border-radius: 50%;
+    border: 1px solid var(--border-strong); font-size: 12px; line-height: 1;
+  }
+  .medication-toggle.taken .medication-check {
+    background: var(--accent); border-color: var(--accent); color: #fff;
+  }
 
   .meal-section { margin-bottom: 16px; }
   .meal-entries-hscroll { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; padding-bottom: 8px; }
@@ -1624,4 +1698,5 @@
   .dot { display: block; width: 4px; height: 4px; border-radius: 50%; background: var(--primary); }
   .reaction-dot { display: block; width: 6px; height: 6px; border-radius: 50%; background: var(--danger); }
   .allergen-dot { display: block; width: 5px; height: 5px; border-radius: 50%; background: var(--warning); }
+  .medication-dot { display: block; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
 </style>
