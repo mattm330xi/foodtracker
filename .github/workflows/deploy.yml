@@ -17,9 +17,11 @@ jobs:
 
       - run: npm ci
 
-      - run: npm test
-
+      # Build first: tsconfig.json extends .svelte-kit/tsconfig.json, which does not exist
+      # until SvelteKit sync runs as part of the build. Tests still gate the deploy below.
       - run: npm run build
+
+      - run: npm test
 
       # Migrations run BEFORE the deploy so new code never starts against an old schema.
       # If this step fails the job stops here and the current Worker keeps serving.
