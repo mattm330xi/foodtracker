@@ -5,6 +5,7 @@ export default defineConfig({
   plugins: [svelte()],
   resolve: {
     conditions: ['browser', 'import', 'module', 'default'],
+    alias: { $lib: '/src/lib' },
   },
   test: {
     environment: 'jsdom',

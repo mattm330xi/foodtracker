@@ -20,6 +20,12 @@
   let extraMiles = $state<number | null>(null);
 
   let offerMini = $state(false);
+  let offerLater = $state(false);
+  let laterTime = $state<string | null>(null);
+  let now = $state('');
+  let customTime = $state('');
+
+  const LATER_OPTIONS = ['10:00', '12:00', '15:00', '18:00', '20:00'];
   let effort = $state(5);
   let sharpness = $state(5);
   let soreness = $state(5);
@@ -49,7 +55,7 @@
   const played = $derived(!!gameDate && hasGame(gameDate, checkins));
   const nextDay = $derived(gameDate !== today);
   const gameScore = $derived(scores.find((s) => s.date === gameDate));
-  const alerts = $derived(today ? alertsForDay(today, checkins, workoutTime, gameScore?.soreness != null) : []);
+  const alerts = $derived(today ? alertsForDay(today, checkins, workoutTime, gameScore?.soreness != null, laterTime) : []);
   const paused = $derived(checkins.some((c) => c.date >= today && c.status === 'paused'));
   const memo = $derived(memos[0]);
 
@@ -84,6 +90,8 @@
     memos = data.memos;
     extras = data.extras;
     workoutTime = data.workoutTime;
+    laterTime = data.laterTime;
+    now = data.now;
     const existing = scores.find((s) => s.date === latestGameDate(data.today));
     if (existing) {
       effort = existing.effort;
@@ -109,6 +117,13 @@
   const checkin = (value: CheckinStatus | null) => run(async () => {
     await post('/api/season', { action: 'checkin', date: today, status: value });
     offerMini = false;
+    await load();
+  });
+
+  const setLater = (time: string | null) => run(async () => {
+    await post('/api/season', { action: 'later', time });
+    offerLater = false;
+    customTime = '';
     await load();
   });
 
@@ -234,10 +249,9 @@
   });
 
   onMount(() => {
-    run(async () => {
-      await load();
-      await checkPush();
-    });
+    run(load);
+    // Separate from run(), so a slow check never holds up the check-in buttons.
+    checkPush().catch(() => { pushNote = 'Could not check reminders. Reload to try again.'; });
   });
 
   onDestroy(() => {
@@ -287,7 +301,22 @@
             <button class="btn-press" disabled={busy} onclick={() => checkin('busy')}>Not today</button>
           </div>
           <button class="link" onclick={() => (offerMini = false)}>Back</button>
+        {:else if offerLater}
+          <p class="hint">Remind me again at:</p>
+          <div class="row wrap">
+            {#each LATER_OPTIONS.filter((t) => t > now) as t}
+              <button class="btn-press" disabled={busy} onclick={() => setLater(t)}>{formatTime(t)}</button>
+            {/each}
+          </div>
+          <form class="custom" onsubmit={(e) => { e.preventDefault(); setLater(customTime); }}>
+            <label class="time">Another time <input type="time" required bind:value={customTime} /></label>
+            <button class="btn-press" disabled={busy}>Set</button>
+          </form>
+          <button class="link" onclick={() => (offerLater = false)}>Back</button>
         {:else}
+          {#if laterTime}
+            <p class="logged">Moved to {formatTime(laterTime)}</p>
+          {/if}
           {#if misses >= 1 && memo}
             <p class="hint">You, week of {formatDate(memo.date)}:</p>
             <audio controls preload="none" src={`/api/season/memo?date=${memo.date}`}></audio>
@@ -301,6 +330,7 @@
             <button class="btn-press" disabled={busy} onclick={() => checkin('hurt')}>Hurt</button>
             <button class="btn-press" disabled={busy} onclick={() => (offerMini = true)}>Not feeling it</button>
           </div>
+          <button class="btn-press" disabled={busy} onclick={() => (offerLater = true)}>{laterTime ? 'Pick another time' : 'Later today'}</button>
         {/if}
       {:else if isMonday(today)}
         {#if status === 'nogame'}
@@ -430,6 +460,10 @@
   ul { padding-left: 20px; display: grid; gap: 4px; }
   .row { display: flex; gap: 8px; }
   .row button { flex: 1; }
+  .wrap { flex-wrap: wrap; }
+  .wrap button { flex: 1 0 30%; }
+  .custom { display: flex; gap: 8px; align-items: center; }
+  .custom label { flex: 1; }
   button { min-height: 48px; padding: 8px 14px; border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--surface); color: var(--text-primary); font-weight: 600; }
   button:disabled { opacity: 0.5; }
   button.primary { background: var(--primary-bg-strong); border-color: var(--primary); }

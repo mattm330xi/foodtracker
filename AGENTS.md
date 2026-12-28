@@ -50,6 +50,7 @@ Test files:
 - `src/lib/allergenMatch.test.ts` — allergen fuzzy-matching: exact/compound/misspelling cases, false-positive regressions (22 tests)
 
 - `src/lib/season.test.ts` — season plans, miss streak, checkpoint, alert rules, validation
+- `src/lib/seasonPage.test.ts` — the season screen itself: check-in, Later today, the 5-minute offer
 - `src/lib/reminders.test.ts` — scheduled reminders against real SQLite built from `migrations/`, push signing, endpoint allowlist
 
 ## Known Bugs (Fixed)
@@ -178,7 +179,7 @@ Stats and Settings used to be separate routes (`/stats`, `/profile`). They are n
 - **Rules** live in `src/lib/season.ts` as pure functions over local `YYYY-MM-DD` strings. The page and the scheduled job share them; don't duplicate the logic in either.
 - **Season dates** are constants (`SEASON`), because it is one fixed block with an end date.
 - **Mondays without a game** are a `nogame` check-in, or a date in `NO_GAME_DATES`. Use `hasGame()`, never a bare weekday test, before asking about a game.
-- **Tone is a product rule:** any logged reason silences the day, and reminders only become urgent after two unexplained misses in a row. No shaming copy.
+- **Tone is a product rule:** check-ins (noon, 4 pm, 7:30 pm) follow the workout time until something is logged, any logged reason silences the day, "Later today" drops every check-in before the chosen time, and reminders only become urgent after two unexplained misses in a row. No shaming copy.
 - **Two wrangler configs:** the SvelteKit adapter deletes and rewrites the file its config names as `main`. It reads `wrangler.build.toml`; deploys use `wrangler.toml`, whose `main` is `worker/index.ts` (wraps the built app and adds `scheduled`). Keep the compatibility settings in both in step.
 - **Pushes have no payload.** The service worker fetches the text from `/api/push/latest` with the user's session, so reminder text never reaches the push service.
 - **Exactly once:** `push_alerts` is unique on (user, date, slot) and is claimed before sending; a failed send releases the claim so the next run retries.

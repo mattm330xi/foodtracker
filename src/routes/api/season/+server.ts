@@ -2,8 +2,9 @@ import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { isoToLocalDateStr, shiftDateStr } from '$lib/dateRange';
 import {
-  CHECKIN_STATUSES, DEFAULT_WORKOUT_TIME, SEASON, isMiles, isMinutes, isMonday, isScore, isTrainingDay, isValidDate, isValidTime, latestGameDate,
+  CHECKIN_STATUSES, DEFAULT_WORKOUT_TIME, SEASON, isLaterTime, isMiles, isMinutes, isMonday, isScore, isTrainingDay, isValidDate, isValidTime, latestGameDate,
 } from '$lib/season';
+import { laterFor, localTime, setLater } from '$lib/server/reminders';
 
 const localToday = (timezone: string) =>
   isoToLocalDateStr(new Date().toISOString(), timezone || 'America/New_York');
@@ -18,11 +19,14 @@ export const GET: RequestHandler = async ({ platform, locals }) => {
     db.prepare('SELECT date, effort, sharpness, soreness FROM season_scores WHERE user_id = ? ORDER BY date').bind(userId),
     // Audio is fetched separately; this list must stay small.
     db.prepare('SELECT date, created_at FROM season_memos WHERE user_id = ? ORDER BY date DESC').bind(userId),
-    db.prepare('SELECT workout_time FROM season_settings WHERE user_id = ?').bind(userId),
+    db.prepare('SELECT workout_time, later_date, later_time FROM season_settings WHERE user_id = ?').bind(userId),
     db.prepare('SELECT id, date, minutes, miles FROM season_extras WHERE user_id = ? ORDER BY date DESC, id DESC LIMIT 50').bind(userId),
   ]);
+  const today = localToday(locals.timezone);
   return json({
-    today: localToday(locals.timezone),
+    today,
+    now: localTime(new Date(), locals.timezone || 'America/New_York'),
+    laterTime: laterFor(today, settings.results[0]),
     checkins: checkins.results,
     scores: scores.results,
     memos: memos.results,
@@ -99,6 +103,16 @@ export const POST: RequestHandler = async ({ request, platform, locals }) => {
       await db.prepare("DELETE FROM season_checkins WHERE user_id = ? AND date >= ? AND date <= ? AND status = 'paused'")
         .bind(userId, today, SEASON.end).run();
       return json({ success: true });
+
+    case 'later': {
+      const { time } = body;
+      if (!isTrainingDay(today)) return bad('There is no session to move today');
+      if (time !== null && !isLaterTime(time, localTime(new Date(), locals.timezone || 'America/New_York'))) {
+        return bad('Pick a time later today, up to 9:30 pm');
+      }
+      await setLater(db, userId, today, time);
+      return json({ success: true });
+    }
 
     case 'settings':
       if (!isValidTime(body.workoutTime)) return bad('workoutTime must be HH:MM');

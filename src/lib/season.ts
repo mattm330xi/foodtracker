@@ -204,36 +204,50 @@ export function checkpointProgress(checkins: Checkin[]): { done: number; target:
   return { done, eligible, target: Math.ceil(eligible * 0.8) };
 }
 
-function addMinutes(time: string, delta: number): string | null {
-  const [h, m] = time.split(':').map(Number);
-  const total = h * 60 + m + delta;
-  if (total > 21 * 60 + 30) return null; // nothing after 9:30 pm
-  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+/** Follow-ups on a training day, until something is logged. */
+const CHECK_TIMES = ['12:00', '16:00', '19:30'];
+const LAST_ALERT = '21:30';
+
+const toMinutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+
+/** A "later today" choice has to be ahead of the clock and early enough to still get an alert. */
+export function isLaterTime(value: unknown, now: string): value is string {
+  return isValidTime(value) && value > now && value <= LAST_ALERT;
 }
 
 /**
- * Alerts for one day. Anything logged today silences the rest of the day.
- * It only gets pushy after two unexplained misses in a row. Text stays vague
- * because a public alert service may carry it.
+ * Alerts for one day: one at the workout time, then a few check-ins until something is
+ * logged, which silences the rest. `later` replaces the workout time for this day and
+ * drops every check-in before it. Alerts turn urgent only after two unexplained misses
+ * in a row. Text stays vague because it can show on a lock screen.
  */
-export function alertsForDay(date: string, checkins: Checkin[], workoutTime: string, scored: boolean): SeasonAlert[] {
+export function alertsForDay(
+  date: string, checkins: Checkin[], workoutTime: string, scored: boolean, later: string | null = null,
+): SeasonAlert[] {
   if (date > SEASON.end || date < SEASON.start) return [];
   const url = '/season';
   if (weekday(date) === TUESDAY) {
-    return scored || !hasGame(latestGameDate(date), checkins) ? [] : [{ time: '08:00', urgent: false, title: 'How was last night?', body: 'Two quick things to log.', url }];
+    return scored || !hasGame(latestGameDate(date), checkins)
+      ? [] : [{ time: '08:00', urgent: false, title: 'How was last night?', body: 'Two quick things to log.', url }];
   }
   if (!isTrainingDay(date) || checkins.some((c) => c.date === date)) return [];
 
   const plan = planFor(date, checkins);
   const misses = missStreak(date, checkins);
-  const alerts: SeasonAlert[] = [];
-  const add = (delta: number, urgent: boolean, title: string, body: string) => {
-    const time = addMinutes(workoutTime, delta);
-    if (time) alerts.push({ time, urgent, title, body, url });
-  };
-
-  add(0, false, 'Time to start', `${plan.minutes} minutes planned. 5 counts.`);
-  if (misses >= 1) add(60, misses >= 2, 'Still time', 'You left yourself a message.');
-  if (misses >= 2) add(120, true, '5 minutes. That is all.', 'Start, or tap why not.');
-  return alerts;
+  const start = later ?? workoutTime;
+  const alerts: SeasonAlert[] = [{
+    time: start, urgent: false, url,
+    title: later ? 'This is the time you picked' : 'Time to start',
+    body: `${plan.minutes} minutes planned. 5 counts.`,
+  }];
+  for (const time of CHECK_TIMES) {
+    // Leave room to finish before asking about it.
+    if (toMinutes(time) - toMinutes(start) < 60) continue;
+    alerts.push({
+      time, urgent: misses >= 2, url,
+      title: misses >= 2 ? '5 minutes. That is all.' : 'Did you get it in?',
+      body: misses >= 1 ? 'You left yourself a message. Listen, then log it.' : 'Log it, or pick a later time.',
+    });
+  }
+  return alerts.filter((a) => a.time <= LAST_ALERT);
 }

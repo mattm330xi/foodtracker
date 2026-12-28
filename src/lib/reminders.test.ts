@@ -5,7 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 // @ts-ignore
 import { readFileSync, readdirSync } from 'node:fs';
 import { isPushEndpoint, publicKey, vapidHeader } from './server/push';
-import { dueAlerts, runReminders } from './server/reminders';
+import { dueAlerts, runReminders, setLater } from './server/reminders';
 
 /** The small part of D1 these modules use, over a real SQLite built from the real migrations. */
 function createDb() {
@@ -63,6 +63,33 @@ describe('scheduled reminders', () => {
   it('follows a changed workout time', async () => {
     db.sqlite.exec("INSERT INTO season_settings (user_id, workout_time) VALUES (50, '07:00')");
     expect(await run('2026-12-30T12:00:00Z')).toBe(1);
+  });
+
+  it('checks in until the day is logged', async () => {
+    db.sqlite.exec("INSERT INTO season_settings (user_id, workout_time) VALUES (50, '08:00')");
+    expect(await run('2026-12-30T13:00:00Z')).toBe(1); // 8 am
+    expect(await run('2026-12-30T17:00:00Z')).toBe(1); // noon
+    db.sqlite.exec("INSERT INTO season_checkins (user_id, date, status, created_at) VALUES (50, '2026-12-30', 'mini', '')");
+    expect(await run('2026-12-30T21:00:00Z')).toBe(0); // 4 pm
+  });
+
+  it('moves today only, keeps the usual time, and can be changed or cleared', async () => {
+    db.sqlite.exec("INSERT INTO season_settings (user_id, workout_time) VALUES (50, '08:00')");
+    await setLater(db.d1, 50, '2026-12-30', '15:00');
+    await setLater(db.d1, 50, '2026-12-30', '18:00');
+    expect(await run('2026-12-30T17:00:00Z')).toBe(0); // noon check dropped
+    expect(await run('2026-12-30T20:00:00Z')).toBe(0); // 3 pm was replaced
+    expect(await run('2026-12-30T23:00:00Z')).toBe(1); // 6 pm
+    expect(await run('2026-12-31T13:00:00Z')).toBe(1); // back to 8 am the next day
+    await setLater(db.d1, 50, '2026-12-31', '18:00');
+    await setLater(db.d1, 50, '2026-12-31', null);
+    expect(await run('2026-12-31T17:00:00Z')).toBe(1); // noon check is back
+  });
+
+  it('can move a day before any settings were saved', async () => {
+    await setLater(db.d1, 50, '2026-12-30', '20:00');
+    expect(await run('2026-12-30T23:00:00Z')).toBe(0);
+    expect(await run('2026-12-31T01:00:00Z')).toBe(1);
   });
 
   it('asks for scores on Tuesday unless soreness is already in', async () => {

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  SEASON, alertsForDay, checkpointProgress, daysLeft, hasGame, isComeback, isMiles, isMinutes, isScore, isTrainingDay, isValidDate, isValidTime,
+  SEASON, alertsForDay, checkpointProgress, daysLeft, hasGame, isComeback, isLaterTime, isMiles, isMinutes, isScore, isTrainingDay, isValidDate, isValidTime,
   latestGameDate, missStreak, planFor, seasonWeek, weekday, type Checkin, type CheckinStatus,
 } from './season';
 
@@ -111,15 +111,28 @@ describe('two-week checkpoint', () => {
 describe('alerts', () => {
   const times = (date: string, c: Checkin[], time = '18:00') => alertsForDay(date, c, time, false).map((a) => a.time);
 
-  it('sends one calm reminder normally', () => {
-    const alerts = alertsForDay('2026-12-30', [], '18:00', false);
-    expect(alerts.map((a) => [a.time, a.urgent])).toEqual([['18:00', false]]);
+  it('reminds at the workout time, then checks in a few times', () => {
+    const alerts = alertsForDay('2026-12-30', [], '08:00', false);
+    expect(alerts.map((a) => a.time)).toEqual(['08:00', '12:00', '16:00', '19:30']);
+    expect(alerts.some((a) => a.urgent)).toBe(false);
   });
 
-  it('only becomes urgent after two misses in a row', () => {
-    expect(times('2026-12-31', [])).toEqual(['18:00', '19:00']);
-    expect(alertsForDay('2026-12-31', [], '18:00', false).some((a) => a.urgent)).toBe(false);
-    expect(alertsForDay('2027-01-01', [], '18:00', false).map((a) => a.urgent)).toEqual([false, true, true]);
+  it('skips check-ins that would land within an hour of the start', () => {
+    expect(times('2026-12-30', [], '11:30')).toEqual(['11:30', '16:00', '19:30']);
+    expect(times('2026-12-30', [], '18:00')).toEqual(['18:00', '19:30']);
+  });
+
+  it('turns check-ins urgent only after two misses in a row', () => {
+    expect(alertsForDay('2026-12-31', [], '08:00', false).some((a) => a.urgent)).toBe(false);
+    expect(alertsForDay('2027-01-01', [], '08:00', false).map((a) => a.urgent)).toEqual([false, true, true, true]);
+  });
+
+  it('moves the reminder and drops everything before a later time', () => {
+    const later = (t: string) => alertsForDay('2026-12-30', [], '08:00', false, t).map((a) => a.time);
+    expect(later('10:00')).toEqual(['10:00', '12:00', '16:00', '19:30']);
+    expect(later('18:00')).toEqual(['18:00', '19:30']);
+    expect(later('20:00')).toEqual(['20:00']);
+    expect(alertsForDay('2026-12-30', log({ '2026-12-30': 'done' }), '08:00', false, '18:00')).toEqual([]);
   });
 
   it('goes quiet as soon as anything is logged', () => {
@@ -141,6 +154,12 @@ describe('alerts', () => {
 });
 
 describe('input validation', () => {
+  it('accepts a later time only if it is ahead and before 9:30 pm', () => {
+    expect(isLaterTime('10:00', '08:05')).toBe(true);
+    expect(isLaterTime('21:30', '08:05')).toBe(true);
+    for (const bad of ['08:05', '07:00', '21:31', '25:00', '', null]) expect(isLaterTime(bad, '08:05'), String(bad)).toBe(false);
+  });
+
   it('accepts realistic extra activity only', () => {
     expect(isMinutes(85) && isMiles(5) && isMiles(3.1)).toBe(true);
     for (const bad of [0, -5, 601, 8.5, '85', null]) expect(isMinutes(bad), String(bad)).toBe(false);
