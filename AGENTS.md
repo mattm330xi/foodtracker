@@ -49,6 +49,9 @@ Test files:
 - `src/lib/auth.test.ts` — password hashing, registration/login flows, cross-method confirmation, needsPasskey, multi-device sessions (34 tests)
 - `src/lib/allergenMatch.test.ts` — allergen fuzzy-matching: exact/compound/misspelling cases, false-positive regressions (22 tests)
 
+- `src/lib/season.test.ts` — season plans, miss streak, checkpoint, alert rules, validation
+- `src/lib/reminders.test.ts` — scheduled reminders against real SQLite built from `migrations/`, push signing, endpoint allowlist
+
 ## Known Bugs (Fixed)
 
 - **saveEditEntry timezone double-offset** — Editing any entry (meal, time) corrupted `created_at` by applying the timezone offset twice. Entry would shift to a different UTC date, making it invisible on refresh. Fixed by using `new Date(localDateStr + 'T' + editTime).toISOString()` directly (browser parses as local time). **Superseded:** that fix relied on the device timezone matching the user's configured timezone — see the next entry.
@@ -74,7 +77,7 @@ Test files:
 - **Day-level flags:** store the local `YYYY-MM-DD` string, not a timestamp (see `medication_days`) — a fact about a day has no instant, so this avoids day-boundary bucketing entirely
 - **Migrations:** applied automatically by CI before deploy. The remote `d1_migrations` table was bootstrapped once via `scripts/bootstrap-d1-migrations.sql` because 0001-0012 were applied by hand; without that, `migrations apply` replays from 0001 and dies on `duplicate column name: meal`
 - **Photos:** Base64 JPEG in D1, compressed client-side to max 800px @ 0.6 quality
-- **Service worker:** Cache name `foodtracker-v5` — bump on deploy to force cache invalidation
+- **Service worker:** Cache name `foodtracker-v6` — bump on deploy to force cache invalidation
 - **Vitest config:** Uses `@sveltejs/vite-plugin-svelte` (NOT `@sveltejs/kit/vite`) with `resolve.conditions: ['browser']` to get Svelte client build
 - **wrangler:** v4.x (`@sveltejs/adapter-cloudflare@4` requires it)
 
@@ -169,6 +172,16 @@ Stats and Settings used to be separate routes (`/stats`, `/profile`). They are n
   - Theme changes are NOT synced via props — `applyTheme()` sets `document.documentElement`'s `data-theme` attribute directly, which is global and needs no cross-component wiring.
 - **Deep link replacement:** the old `goto('/profile?highlight=passkey')` (used by `login/+page.svelte` after a passkey-less password signup) is now `goto('/?openSettings=passkey')`. The main page's `onMount` checks for `?openSettings=` in the URL, sets `settingsHighlight` and opens the Settings drawer, then strips the query param via `history.replaceState`.
 - If you add a new Settings field that other parts of the main page also read (like timezone/horizontalScroll), make it a bindable prop rather than letting the drawer and main page keep separate copies that can drift apart.
+
+## Soccer Season & Reminders
+
+- **Rules** live in `src/lib/season.ts` as pure functions over local `YYYY-MM-DD` strings. The page and the scheduled job share them; don't duplicate the logic in either.
+- **Season dates** are constants (`SEASON`), because it is one fixed block with an end date.
+- **Mondays without a game** are a `nogame` check-in, or a date in `NO_GAME_DATES`. Use `hasGame()`, never a bare weekday test, before asking about a game.
+- **Tone is a product rule:** any logged reason silences the day, and reminders only become urgent after two unexplained misses in a row. No shaming copy.
+- **Two wrangler configs:** the SvelteKit adapter deletes and rewrites the file its config names as `main`. It reads `wrangler.build.toml`; deploys use `wrangler.toml`, whose `main` is `worker/index.ts` (wraps the built app and adds `scheduled`). Keep the compatibility settings in both in step.
+- **Pushes have no payload.** The service worker fetches the text from `/api/push/latest` with the user's session, so reminder text never reaches the push service.
+- **Exactly once:** `push_alerts` is unique on (user, date, slot) and is claimed before sending; a failed send releases the claim so the next run retries.
 
 ## PWA Install Banner
 

@@ -6,6 +6,7 @@ const config = {
   preprocess: vitePreprocess(),
   kit: {
     adapter: adapter({
+      config: 'wrangler.build.toml',
       routes: 'include',
       pages: 'build',
       assets: 'build',

@@ -16,6 +16,7 @@ A progressive web app for tracking everything you eat — photos, notes, organiz
 - **⭐ Quick Add** — one sheet with tabs for Favorites, Meal Templates, and one-tap "repeat yesterday" entries
 - **📷 Barcode scanner** — scan barcodes with your camera, look up products via Open Food Facts
 - **⚠️ Allergen warnings** — automatic on barcode-scanned products (matched against your ingredients), or flag any entry manually via the warning icon on its card: pick which of your allergens it contains, or mark it as a general "may contain an allergen" warning — useful for photo/note entries with no barcode. Flagged days also show an indicator on the calendar.
+- **⚽ Soccer season** — a six-week training block at `/season`: today's session, one-tap check-ins, game scores, voice memos and phone reminders
 - **🔒 Authentication** — passkeys (Face ID / Touch ID) and/or passwords, your choice
 - **⚙️ Settings drawer** — manage timezone, allergens, passkeys, dark mode, meal view, sign out, opens as a sheet over the main page (not a separate page)
 - **📱 Installable PWA** — add to your home screen with guided install prompts
@@ -57,6 +58,10 @@ npm run cf:deploy
 
 **IMPORTANT:** `npm run cf:deploy` runs `wrangler deploy` which does NOT auto-build. The build is included in the deploy script.
 
+### Reminders
+
+A cron trigger runs every 5 minutes and sends whatever is due in each user's timezone. It needs one secret, `VAPID_PRIVATE_JWK` (a P-256 private key as JWK). Without it the app works and sends nothing. Locally it goes in `.dev.vars`; replacing it means every device has to turn reminders on again.
+
 ### Test
 
 ```bash
@@ -90,6 +95,8 @@ The D1 database `foodtrackerd1` is managed via migrations in `migrations/`. Key 
 - `credentials` — WebAuthn passkey credentials (public keys, counters)
 - `user_allergens` — per-user allergen ingredients (comma-separated input supported)
 - `medication_days` — per-day medication-taken flag, keyed by local `YYYY-MM-DD` date string
+- `season_checkins`, `season_scores`, `season_memos`, `season_extras`, `season_settings` — soccer season, keyed by local date
+- `push_subscriptions`, `push_alerts` — reminder devices, and the reminders sent to them
 
 ### Timezone Support
 

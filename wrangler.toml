@@ -1,5 +1,5 @@
 name = "foodtracker"
-main = ".svelte-kit/cloudflare/_worker.js"
+main = "worker/index.ts"
 compatibility_date = "2024-12-01"
 compatibility_flags = ["nodejs_compat"]
 
@@ -11,3 +11,11 @@ directory = ".svelte-kit/cloudflare"
 binding = "FTD1"
 database_name = "foodtrackerd1"
 database_id = "63d158c5-e98c-4ef5-904d-3452bcd6711e"
+
+[vars]
+VAPID_SUBJECT = "https://foodtracker.mattm330xi.workers.dev"
+
+# Reminders. The code decides what is due in each user's timezone, so this only sets how
+# often it looks. Needs the VAPID_PRIVATE_JWK secret; without it nothing is sent.
+[triggers]
+crons = ["*/5 * * * *"]

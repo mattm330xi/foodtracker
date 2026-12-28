@@ -22,6 +22,8 @@ declare global {
     interface Platform {
       env: {
         FTD1: D1Database;
+        VAPID_PRIVATE_JWK?: string;
+        VAPID_SUBJECT?: string;
       };
       context: {
         waitUntil: (promise: Promise<any>) => void;

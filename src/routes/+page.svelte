@@ -879,6 +879,9 @@
       {#if username}<span class="username">@{username}</span>{/if}
     </div>
     <div class="header-btns">
+      <a class="icon-btn btn-press" href="/season" title="Soccer season" aria-label="Soccer season">
+        <span class="icon-glyph">⚽</span><span class="icon-label">Season</span>
+      </a>
       <button class="icon-btn btn-press" onclick={() => showStats = true} title="Stats" aria-label="Stats" class:active={showStats}>
         <span class="icon-glyph">📈</span><span class="icon-label">Stats</span>
       </button>
