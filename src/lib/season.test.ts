@@ -54,6 +54,18 @@ describe('plans', () => {
     expect(isComeback('2027-01-08', log({ '2027-01-06': 'hurt', '2027-01-07': 'busy' }))).toBe(true);
   });
 
+  it('uses the strength exercises the user picked, on both strength days', () => {
+    for (const date of ['2026-12-30', '2027-01-02', '2027-01-06']) {
+      const steps = planFor(date).steps.join(' | ');
+      for (const name of ['Split squats', 'Side lunges', 'Calf raises', 'Hamstring slides', 'Plank: 60 seconds']) {
+        expect(steps, date).toContain(name);
+      }
+      expect(steps).not.toMatch(/deadlift|side plank|glute bridge/i);
+    }
+    expect(planFor('2026-12-30').steps[0]).toBe('1 round, body weight only');
+    expect(planFor('2027-01-06').steps[0]).toMatch(/^2 rounds/);
+  });
+
   it('has nothing after the season ends', () => {
     expect(planFor('2027-02-09').kind).toBe('over');
   });

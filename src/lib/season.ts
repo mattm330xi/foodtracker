@@ -120,7 +120,7 @@ function intervalPlan(week: number): Plan {
 
 function strengthPlan(week: number): Plan {
   const sets = week <= 1 ? 1 : 2;
-  const load = week <= 1 ? 'body weight only' : 'add a dumbbell if last time felt easy';
+  const load = week <= 1 ? 'body weight only' : 'hold a dumbbell for split squats if last time felt easy';
   return {
     kind: 'strength',
     title: 'Strength',
@@ -128,10 +128,10 @@ function strengthPlan(week: number): Plan {
     steps: [
       `${sets} ${sets === 1 ? 'round' : 'rounds'}, ${load}`,
       'Split squats: 8 each leg',
-      'Dumbbell deadlifts: 10',
+      'Side lunges: 6 each side, only as deep as feels easy',
       'Calf raises: 12, slow on the way down',
       'Hamstring slides, heels on a towel: 6',
-      'Side plank: 20 seconds each side',
+      'Plank: 60 seconds, or stop when your hips sag',
     ],
   };
 }
