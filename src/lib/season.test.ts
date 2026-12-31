@@ -40,7 +40,7 @@ describe('plans', () => {
     const fridays = ['2027-01-01', '2027-01-08', '2027-01-15', '2027-01-22', '2027-01-29', '2027-02-05'];
     const plans = fridays.map((d) => planFor(d));
     expect(plans.every((p) => p.kind === 'intervals')).toBe(true);
-    expect(plans.map((p) => p.minutes)).toEqual([20, 24, 26, 28, 26, 20]);
+    expect(plans.map((p) => p.minutes)).toEqual([20, 24, 26, 26, 25, 20]);
   });
 
   it('makes the first session after time off an easy 5 minutes, once', () => {
@@ -52,6 +52,15 @@ describe('plans', () => {
   it('does not treat a busy day as time off, or as the end of it', () => {
     expect(isComeback('2027-01-08', log({ '2027-01-07': 'busy' }))).toBe(false);
     expect(isComeback('2027-01-08', log({ '2027-01-06': 'hurt', '2027-01-07': 'busy' }))).toBe(true);
+  });
+
+  it('puts a shin check before every jog, and keeps the day before it to walking', () => {
+    for (const friday of ['2027-01-01', '2027-01-29']) {
+      expect(planFor(friday).steps[0]).toMatch(/^Shin check/);
+      expect(planFor(friday).steps.join(' ')).toContain('4.5 mph');
+    }
+    expect(planFor('2027-01-01').steps).toContain('Jog 1 minute at 4.5 mph, then walk 1 minute. Repeat 6 times');
+    expect(planFor('2027-01-07').steps.join(' ')).toContain('no jogging');
   });
 
   it('uses the strength exercises the user picked, on both strength days', () => {

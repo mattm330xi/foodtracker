@@ -94,9 +94,10 @@ export function latestGameDate(date: string): string {
   return shiftDateStr(date, -((weekday(date) + 6) % 7));
 }
 
-// [repeats, brisk minutes, easy minutes]. The last week backs off before the final game.
+// [repeats, jog minutes, walk minutes]. Builds slowly because of shin splints, and the
+// last week backs off before the final game.
 const INTERVALS: Array<[number, number, number]> = [
-  [6, 1, 1], [8, 1, 1], [5, 2, 1.5], [4, 3, 2], [3, 4, 2], [6, 1, 1],
+  [6, 1, 1], [8, 1, 1], [5, 2, 1.5], [4, 3, 1.5], [3, 4, 1.5], [6, 1, 1],
 ];
 
 function minutesText(n: number): string {
@@ -104,16 +105,18 @@ function minutesText(n: number): string {
 }
 
 function intervalPlan(week: number): Plan {
-  const [reps, brisk, easy] = INTERVALS[Math.min(Math.max(week, 1), INTERVALS.length) - 1];
+  const [reps, jog, walk] = INTERVALS[Math.min(Math.max(week, 1), INTERVALS.length) - 1];
   return {
     kind: 'intervals',
-    title: 'Treadmill intervals',
-    minutes: Math.round(5 + reps * (brisk + easy) + 3),
+    title: 'Jog and walk',
+    minutes: Math.round(5 + reps * (jog + walk) + 3),
     steps: [
-      'Warm up for 5 minutes, walking into an easy jog',
-      `${minutesText(brisk)} brisk, then ${minutesText(easy)} easy. Repeat ${reps} times`,
-      'Brisk means short sentences only. It is not a sprint',
-      'Cool down for 3 minutes',
+      'Shin check: hop 10 times on each leg. If it hurts, walk the whole session',
+      'Walk for 5 minutes at 3 to 3.5 mph',
+      `Jog ${minutesText(jog)} at 4.5 mph, then walk ${minutesText(walk)}. Repeat ${reps} times`,
+      'You should be able to talk. If not, slow down. Stay under 5 mph',
+      'Shin pain while jogging means walk the rest. It still counts',
+      'Walk for 3 minutes to cool down',
     ],
   };
 }
@@ -172,7 +175,7 @@ export function planFor(date: string, checkins: Checkin[] = []): Plan {
   if (day === 5) return intervalPlan(week);
   if (day === 3 || day === 6) return strengthPlan(week);
   if (day === 4) {
-    return { kind: 'easy', title: 'Easy treadmill', minutes: 20, steps: ['Put on your treadmill-only show', 'Walk or jog at a pace where you could chat', 'Anything from 5 to 20 minutes counts'] };
+    return { kind: 'easy', title: 'Easy walk', minutes: 20, steps: ['Put on your treadmill-only show', 'Walk, no jogging. Your shins need the day before Friday', 'Stop by 30 minutes. 5 counts', 'Toe raises with your back against a wall: 15'] };
   }
   return { kind: 'mobility', title: 'Light mobility', minutes: 5, steps: ['Hips, hamstrings and calves, 5 easy minutes', 'Nothing hard today. Soccer is tomorrow'] };
 }
