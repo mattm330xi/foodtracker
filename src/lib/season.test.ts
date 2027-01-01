@@ -54,6 +54,16 @@ describe('plans', () => {
     expect(isComeback('2027-01-08', log({ '2027-01-06': 'hurt', '2027-01-07': 'busy' }))).toBe(true);
   });
 
+  it('gives a speed for every treadmill session, slower for longer efforts', () => {
+    expect(planFor('2027-01-01').steps).toContain('1 minute at about 5.5 mph, then 1 minute at 3 mph. Repeat 6 times');
+    expect(planFor('2027-01-15').steps.join(' ')).toContain('2 minutes at about 5 mph');
+    expect(planFor('2027-01-29').steps.join(' ')).toContain('4 minutes at about 4.5 mph');
+    const comeback = planFor('2027-01-08', log({ '2027-01-07': 'sick' }));
+    for (const plan of [planFor('2027-01-01'), planFor('2027-01-07'), comeback]) {
+      expect(plan.steps.join(' '), plan.title).toContain('mph');
+    }
+  });
+
   it('uses the strength exercises the user picked, on both strength days', () => {
     for (const date of ['2026-12-30', '2027-01-02', '2027-01-06']) {
       const steps = planFor(date).steps.join(' | ');

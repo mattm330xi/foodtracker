@@ -103,6 +103,12 @@ function minutesText(n: number): string {
   return `${n} ${n === 1 ? 'minute' : 'minutes'}`;
 }
 
+/** Treadmill speed for the brisk part. Longer efforts are slower. */
+function briskMph(minutes: number): number {
+  if (minutes <= 1) return 5.5;
+  return minutes <= 2 ? 5 : 4.5;
+}
+
 function intervalPlan(week: number): Plan {
   const [reps, brisk, easy] = INTERVALS[Math.min(Math.max(week, 1), INTERVALS.length) - 1];
   return {
@@ -110,10 +116,10 @@ function intervalPlan(week: number): Plan {
     title: 'Treadmill intervals',
     minutes: Math.round(5 + reps * (brisk + easy) + 3),
     steps: [
-      'Warm up for 5 minutes, walking into an easy jog',
-      `${minutesText(brisk)} brisk, then ${minutesText(easy)} easy. Repeat ${reps} times`,
-      'Brisk means short sentences only. It is not a sprint',
-      'Cool down for 3 minutes',
+      'Warm up for 5 minutes at 3 to 3.5 mph',
+      `${minutesText(brisk)} at about ${briskMph(brisk)} mph, then ${minutesText(easy)} at 3 mph. Repeat ${reps} times`,
+      'You should manage short sentences. If not, drop 0.5 mph',
+      'Cool down for 3 minutes at 3 mph',
     ],
   };
 }
@@ -166,13 +172,13 @@ export function planFor(date: string, checkins: Checkin[] = []): Plan {
     };
   }
   if (isComeback(date, checkins)) {
-    return { kind: 'comeback', title: 'First one back', minutes: 5, steps: ['5 easy minutes on the treadmill', 'Stop there. If anything hurts, stop sooner'] };
+    return { kind: 'comeback', title: 'First one back', minutes: 5, steps: ['5 easy minutes on the treadmill at about 3 mph', 'Stop there. If anything hurts, stop sooner'] };
   }
   const week = seasonWeek(date);
   if (day === 5) return intervalPlan(week);
   if (day === 3 || day === 6) return strengthPlan(week);
   if (day === 4) {
-    return { kind: 'easy', title: 'Easy treadmill', minutes: 20, steps: ['Put on your treadmill-only show', 'Walk or jog at a pace where you could chat', 'Anything from 5 to 20 minutes counts'] };
+    return { kind: 'easy', title: 'Easy treadmill', minutes: 20, steps: ['Put on your treadmill-only show', 'Walk at 3 to 3.5 mph, or jog at about 4.5. You should be able to chat', 'Anything from 5 to 20 minutes counts'] };
   }
   return { kind: 'mobility', title: 'Light mobility', minutes: 5, steps: ['Hips, hamstrings and calves, 5 easy minutes', 'Nothing hard today. Soccer is tomorrow'] };
 }
